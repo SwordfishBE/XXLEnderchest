@@ -4,6 +4,7 @@ import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
+import net.minecraft.SharedConstants;
 import net.minecraft.server.level.ServerPlayer;
 import net.xxlenderchest.XXLEnderChest;
 import net.xxlenderchest.platform.LoaderPlatform;
@@ -28,7 +29,7 @@ public final class FabricPlatform implements LoaderPlatform {
 
     @Override
     public String minecraftVersion() {
-        return versionOf("minecraft");
+        return SharedConstants.getCurrentVersion().id();
     }
 
     private static String versionOf(String modId) {
