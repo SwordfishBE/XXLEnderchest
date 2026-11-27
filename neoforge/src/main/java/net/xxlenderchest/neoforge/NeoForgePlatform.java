@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import net.xxlenderchest.XXLEnderChest;
+import net.xxlenderchest.permission.LuckPermsPermissions;
 import net.xxlenderchest.platform.LoaderPlatform;
 import org.apache.maven.artifact.versioning.ComparableVersion;
 

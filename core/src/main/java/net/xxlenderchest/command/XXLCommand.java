@@ -5,6 +5,8 @@ import net.xxlenderchest.config.XXLConfig;
 import net.xxlenderchest.permission.PermissionHelper;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -13,6 +15,8 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.PlayerEnderChestContainer;
+
+import java.util.function.Predicate;
 
 /**
  * Registers and handles the /xxlenderchest command.
@@ -24,22 +28,24 @@ import net.minecraft.world.inventory.PlayerEnderChestContainer;
  */
 public class XXLCommand {
 
-    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+    private static final SimpleCommandExceptionType ENDER_CHEST_DENIED =
+            new SimpleCommandExceptionType(Component.literal("You do not have access to /enderchest."));
+
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher,
+                                Predicate<CommandSourceStack> gamemasterRequirement) {
         dispatcher.register(
             Commands.literal("enderchest")
-                .requires(source -> source.getEntity() instanceof ServerPlayer player
-                        && PermissionHelper.canUseEnderChestCommand(player, XXLEnderChest.getConfig()))
                 .executes(XXLCommand::executeOpenEnderChest)
         );
 
         dispatcher.register(
             Commands.literal("xxlenderchest")
                 .then(Commands.literal("info")
-                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .requires(gamemasterRequirement)
                     .executes(XXLCommand::executeInfo)
                 )
                 .then(Commands.literal("reload")
-                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                    .requires(gamemasterRequirement)
                     .executes(XXLCommand::executeReload)
                 )
         );
@@ -112,9 +118,13 @@ public class XXLCommand {
         return 1;
     }
 
-    private static int executeOpenEnderChest(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int executeOpenEnderChest(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         XXLConfig config = XXLEnderChest.getConfig();
+        // The synchronized command tree cannot encode config- or LuckPerms-dependent predicates.
+        if (!PermissionHelper.canUseEnderChestCommand(player, config)) {
+            throw ENDER_CHEST_DENIED.create();
+        }
         int rows = PermissionHelper.resolveRows(player, config);
         PlayerEnderChestContainer enderChest = player.getEnderChestInventory();
 

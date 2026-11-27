@@ -19,7 +19,7 @@ class MinecraftCompatibilityTest {
     @Test
     void updateCheckerUsesMinecraftIdInsteadOfNormalizedLoaderVersion() {
         SharedConstants.tryDetectVersion();
-        assertEquals("26.4-snapshot-6", new FabricPlatform().minecraftVersion());
+        assertEquals("26.4-pre-2", new FabricPlatform().minecraftVersion());
     }
 
     @ParameterizedTest
@@ -27,10 +27,12 @@ class MinecraftCompatibilityTest {
             "26.3, false",
             "26.4-snapshot-0, false",
             "26.4-snapshot-5, false",
-            "26.4-snapshot-6, true",
-            "26.4-snapshot-7, true",
+            "26.4-snapshot-6, false",
+            "26.4-snapshot-7, false",
+            "26.4-snapshot-8, true",
             "26.4-snapshot-10, true",
             "26.4-pre-1, true",
+            "26.4-pre-2, true",
             "26.4-rc-1, true",
             "26.4, true",
             "26.4.1, false",
@@ -38,7 +40,7 @@ class MinecraftCompatibilityTest {
             "26.5-snapshot-1, false",
             "26.5, false"
     })
-    void supportsOnlySnapshotSixThroughFinalRelease(String version, boolean supported) throws Exception {
+    void supportsOnlySnapshotEightThroughFinalRelease(String version, boolean supported) throws Exception {
         try (var reader = new InputStreamReader(Objects.requireNonNull(
                 getClass().getResourceAsStream("/fabric.mod.json")), StandardCharsets.UTF_8)) {
             String range = JsonParser.parseReader(reader).getAsJsonObject()

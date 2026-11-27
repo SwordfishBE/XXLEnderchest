@@ -1,12 +1,12 @@
 package net.xxlenderchest.fabric;
 
-import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.Version;
 import net.fabricmc.loader.api.VersionParsingException;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.level.ServerPlayer;
 import net.xxlenderchest.XXLEnderChest;
+import net.xxlenderchest.permission.LuckPermsPermissions;
 import net.xxlenderchest.platform.LoaderPlatform;
 
 import java.nio.file.Path;
@@ -44,7 +44,7 @@ public final class FabricPlatform implements LoaderPlatform {
 
     @Override
     public boolean hasPermission(ServerPlayer player, String permission) {
-        return Permissions.check(player, permission, false);
+        return isModLoaded("luckperms") && LuckPermsPermissions.check(player, permission);
     }
 
     @Override

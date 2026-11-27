@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "xxlenderchest-test",
+  "version": "1.0.0",
+  "name": "XXL Enderchest Server Tests",
+  "environment": "server",
+  "entrypoints": {
+    "fabric-gametest": [
+      "net.xxlenderchest.fabric.CommandServerTest"
+    ]
+  },
+  "depends": {
+    "xxlenderchest": "*"
+  }
+}
