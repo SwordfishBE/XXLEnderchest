@@ -1,6 +1,8 @@
 package net.xxlenderchest.neoforge;
 
 import net.minecraft.commands.Commands;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.Permissions;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -18,7 +20,8 @@ public final class XXLEnderChestNeoForge {
     }
 
     private static void registerCommands(RegisterCommandsEvent event) {
-        XXLCommand.register(event.getDispatcher(), Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
+        XXLCommand.register(event.getDispatcher(), Commands.hasPermission(
+                new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)));
     }
 
     private static void serverStarted(ServerStartedEvent event) {

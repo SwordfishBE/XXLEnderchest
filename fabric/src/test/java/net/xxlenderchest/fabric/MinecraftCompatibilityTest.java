@@ -19,7 +19,7 @@ class MinecraftCompatibilityTest {
     @Test
     void updateCheckerUsesMinecraftIdInsteadOfNormalizedLoaderVersion() {
         SharedConstants.tryDetectVersion();
-        assertEquals("26.4-pre-2", new FabricPlatform().minecraftVersion());
+        assertEquals("26.4", new FabricPlatform().minecraftVersion());
     }
 
     @ParameterizedTest

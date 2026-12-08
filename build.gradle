@@ -4,6 +4,18 @@ plugins {
     id 'net.neoforged.moddev' version "${moddev_version}" apply false
 }
 
+tasks.register('sourceZip', Zip) {
+    group = 'distribution'
+    description = 'Packages the project sources without generated files or local worlds.'
+    archiveFileName = "${archives_base_name}-${mod_version}-source.zip"
+    destinationDirectory = layout.buildDirectory
+    from(rootDir) {
+        exclude '**/build/**', '**/.gradle/**', '**/.git/**', '**/.review/**'
+        exclude '**/run/**', '**/run-snapshot/**', '**/logs/**', '**/out/**'
+        exclude '**/.idea/**', '**/.vscode/**', '**/.cache/**', '**/*.class', '**/*.log'
+    }
+}
+
 subprojects {
     apply plugin: 'java-library'
     group = rootProject.maven_group
