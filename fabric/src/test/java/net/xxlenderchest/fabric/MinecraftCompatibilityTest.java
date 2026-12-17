@@ -35,12 +35,14 @@ class MinecraftCompatibilityTest {
             "26.4-pre-2, true",
             "26.4-rc-1, true",
             "26.4, true",
-            "26.4.1, false",
-            "26.4.1-pre-1, false",
+            "26.4.1, true",
+            "26.4.1-rc-1, true",
+            "26.4.2, false",
+            "26.4.2-pre-1, false",
             "26.5-snapshot-1, false",
             "26.5, false"
     })
-    void supportsOnlySnapshotEightThroughFinalRelease(String version, boolean supported) throws Exception {
+    void supportsOnlySnapshotEightThroughFirstPatch(String version, boolean supported) throws Exception {
         try (var reader = new InputStreamReader(Objects.requireNonNull(
                 getClass().getResourceAsStream("/fabric.mod.json")), StandardCharsets.UTF_8)) {
             String range = JsonParser.parseReader(reader).getAsJsonObject()

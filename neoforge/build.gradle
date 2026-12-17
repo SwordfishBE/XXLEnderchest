@@ -37,8 +37,8 @@ dependencies {
 
 processResources {
     inputs.property 'version', project.version
-    inputs.property 'neo_version', neo_version
+    inputs.property 'neo_min_version', neo_min_version
     filesMatching('META-INF/neoforge.mods.toml') {
-        expand version: project.version, neo_version: neo_version
+        expand version: project.version, neo_min_version: neo_min_version
     }
 }
