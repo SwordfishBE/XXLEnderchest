@@ -1,39 +1,26 @@
 package net.xxlenderchest.fabric;
 
-import io.netty.buffer.Unpooled;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SuggestionBox;
+import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
-import net.minecraft.server.permissions.PermissionSet;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.inventory.ChestMenu;
 import net.xxlenderchest.XXLEnderChest;
 
-public class CommandServerTest {
-    @GameTest
-    @SuppressWarnings("removal")
+public class CommandServerTest implements FabricGameTest {
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE)
     public void commandAccess(GameTestHelper test) {
         var server = test.getLevel().getServer();
         var commands = server.getCommands();
         var player = test.makeMockServerPlayerInLevel();
-        var source = player.createCommandSourceStack().withPermission(PermissionSet.NO_PERMISSIONS);
-        var gamemaster = source.withPermission(Permissions.COMMANDS_GAMEMASTER::equals);
+        var source = player.createCommandSourceStack().withPermission(Commands.LEVEL_ALL);
+        var gamemaster = source.withPermission(Commands.LEVEL_GAMEMASTERS);
         var original = XXLEnderChest.loadConfigForEditing();
 
         try {
-            var buffer = new FriendlyByteBuf(Unpooled.buffer());
-            try {
-                var codec = ClientboundCommandsPacket.STREAM_CODEC;
-                codec.encode(buffer, commands.suggestionBox().toPacket(player));
-                SuggestionBox.fromPacket(codec.decode(buffer));
-            } finally {
-                buffer.release();
-            }
+            commands.sendCommands(player);
 
             for (String subcommand : new String[]{"info", "reload"}) {
                 String command = "xxlenderchest " + subcommand;

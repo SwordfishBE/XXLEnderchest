@@ -30,7 +30,7 @@ public final class NeoForgePlatform implements LoaderPlatform {
 
     @Override
     public String minecraftVersion() {
-        return SharedConstants.getCurrentVersion().name();
+        return SharedConstants.getCurrentVersion().getName();
     }
 
     @Override

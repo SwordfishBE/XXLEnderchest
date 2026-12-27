@@ -29,7 +29,7 @@ public final class FabricPlatform implements LoaderPlatform {
 
     @Override
     public String minecraftVersion() {
-        return SharedConstants.getCurrentVersion().id();
+        return SharedConstants.getCurrentVersion().getId();
     }
 
     private static String versionOf(String modId) {

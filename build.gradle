@@ -1,6 +1,6 @@
 plugins {
     id 'base'
-    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
     id 'net.neoforged.moddev' version "${moddev_version}" apply false
 }
 
@@ -39,11 +39,11 @@ subprojects {
         }
     }
     java {
-        toolchain.languageVersion = JavaLanguageVersion.of(25)
+        toolchain.languageVersion = JavaLanguageVersion.of(21)
         withSourcesJar()
     }
     tasks.withType(JavaCompile).configureEach {
-        options.release = 25
+        options.release = 21
         options.encoding = 'UTF-8'
     }
     dependencies {
@@ -61,7 +61,8 @@ subprojects {
 def collectReleaseJars = tasks.register('collectReleaseJars', Sync) {
     group = 'build'
     description = 'Collects the current Fabric and NeoForge mod jars for release uploads.'
-    from(project(':fabric').tasks.named('jar').flatMap { it.archiveFile })
+    dependsOn ':fabric:remapJar'
+    from { project(':fabric').tasks.named('remapJar').get().archiveFile }
     from(project(':neoforge').tasks.named('jar').flatMap { it.archiveFile })
     into layout.buildDirectory.dir('libs')
 }

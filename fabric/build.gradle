@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom'
+    id 'net.fabricmc.fabric-loom-remap'
 }
 
 loom {
@@ -21,16 +21,17 @@ sourceSets.client.java.srcDir rootProject.file('core/src/client/java')
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    implementation "net.fabricmc:fabric-loader:${loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
     compileOnly 'net.luckperms:api:5.4'
-    compileOnly "com.terraformersmc:modmenu:${modmenu_version}"
-    compileOnly("me.shedaniel.cloth:cloth-config-fabric:${cloth_config_version}") {
+    modClientCompileOnly "com.terraformersmc:modmenu:${modmenu_version}"
+    modClientCompileOnly("me.shedaniel.cloth:cloth-config-fabric:${cloth_config_version}") {
         exclude group: 'net.fabricmc.fabric-api'
     }
     if (providers.gradleProperty('fabric_optional_runtime').get().toBoolean()) {
-        localRuntime "com.terraformersmc:modmenu:${modmenu_version}"
-        localRuntime("me.shedaniel.cloth:cloth-config-fabric:${cloth_config_version}") {
+        modClientRuntimeOnly "com.terraformersmc:modmenu:${modmenu_version}"
+        modClientRuntimeOnly("me.shedaniel.cloth:cloth-config-fabric:${cloth_config_version}") {
             exclude group: 'net.fabricmc.fabric-api'
         }
     }
@@ -43,31 +44,14 @@ processResources {
     }
 }
 
-if (project.hasProperty('clientTests') || project.hasProperty('serverTests')) {
-    def clientTests = project.hasProperty('clientTests')
-    if (clientTests) dependencies {
-        clientRuntimeOnly "com.terraformersmc:modmenu:${modmenu_version}"
-        if (!project.hasProperty('withoutCloth')) {
-            clientRuntimeOnly("me.shedaniel.cloth:cloth-config-fabric:${cloth_config_version}") {
-                exclude group: 'net.fabricmc.fabric-api'
-            }
-        }
-    }
+if (project.hasProperty('serverTests')) {
     fabricApi {
         configureTests {
             createSourceSet = true
             modId = 'xxlenderchest-test'
             enableGameTests = true
-            enableClientGameTests = clientTests
-            eula = true
+            enableClientGameTests = false
         }
     }
-    if (clientTests) sourceSets.gametest {
-        java.srcDir 'src/clientTest/java'
-        compileClasspath += sourceSets.client.output + sourceSets.client.compileClasspath
-        runtimeClasspath += sourceSets.client.output + sourceSets.client.runtimeClasspath
-    }
-    if (!clientTests) {
-        sourceSets.gametest.resources.setSrcDirs(['src/serverTest/resources'])
-    }
+    sourceSets.gametest.resources.setSrcDirs(['src/serverTest/resources'])
 }

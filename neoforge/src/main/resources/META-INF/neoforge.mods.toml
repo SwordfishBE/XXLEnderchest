@@ -1,3 +1,5 @@
+modLoader="javafml"
+loaderVersion="[1,)"
 license="AGPL-3.0"
 issueTrackerURL="https://github.com/SwordfishBE/XXLEnderchest/issues"
 
@@ -7,7 +9,7 @@ version="${version}"
 displayName="XXL Enderchest"
 displayURL="https://github.com/SwordfishBE/XXLEnderchest"
 updateJSONURL="https://api.modrinth.com/updates/Gq8wsb3l/forge_updates.json?neoforge=only"
-iconFile="assets/xxlenderchest/icon.png"
+logoFile="assets/xxlenderchest/icon.png"
 authors="SwordfishBE"
 description='''Expands the ender chest from 3 rows (27 slots) up to 6 rows (54 slots).'''
 
@@ -17,14 +19,14 @@ config="xxlenderchest.mixins.json"
 [[dependencies.xxlenderchest]]
 modId="neoforge"
 type="required"
-versionRange="[${neo_min_version},)"
+versionRange="[${neo_min_version},21.2)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.xxlenderchest]]
 modId="minecraft"
 type="required"
-versionRange="[26.4,26.4.1]"
+versionRange="[1.21.1]"
 ordering="NONE"
 side="BOTH"
 

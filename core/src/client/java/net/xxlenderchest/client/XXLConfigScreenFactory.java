@@ -27,7 +27,7 @@ public final class XXLConfigScreenFactory {
     }
 
     private static Screen notice(Screen parent, String message) {
-        return new AlertScreen(() -> Minecraft.getInstance().setScreenAndShow(parent),
+        return new AlertScreen(() -> Minecraft.getInstance().setScreen(parent),
                 Component.literal(XXLEnderChest.MOD_NAME), Component.literal(message));
     }
 }

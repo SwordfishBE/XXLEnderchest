@@ -67,11 +67,11 @@ public class EnderChestBlockMixin {
         // Check whether a solid block above prevents opening (vanilla parity)
         BlockPos abovePos = pos.above();
         if (level.getBlockState(abovePos).isRedstoneConductor(level, abovePos)) {
-            cir.setReturnValue(InteractionResult.SUCCESS);
+            cir.setReturnValue(InteractionResult.CONSUME);
             return;
         }
 
-        if (level instanceof ServerLevel serverLevel) {
+        if (level instanceof ServerLevel) {
             MenuType<?> menuType = rowsToMenuType(rows);
 
             // setActiveChest drives the lid animation, same as vanilla
@@ -81,10 +81,10 @@ public class EnderChestBlockMixin {
                     CONTAINER_TITLE
             ));
             player.awardStat(Stats.OPEN_ENDERCHEST);
-            PiglinAi.angerNearbyPiglins(serverLevel, player, true);
+            PiglinAi.angerNearbyPiglins(player, true);
         }
 
-        cir.setReturnValue(InteractionResult.SUCCESS);
+        cir.setReturnValue(InteractionResult.CONSUME);
     }
 
     private static MenuType<?> rowsToMenuType(int rows) {

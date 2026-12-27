@@ -14,6 +14,7 @@ import net.fabricmc.loader.api.metadata.version.VersionPredicate;
  * notice instead of loading the Cloth Config screen.</p>
  */
 public class XXLEnderChestModMenuIntegration implements ModMenuApi {
+    private static final String MINIMUM_CLOTH_VERSION = "15.0.140";
 
     @Override
     public ConfigScreenFactory<?> getModConfigScreenFactory() {
@@ -21,7 +22,7 @@ public class XXLEnderChestModMenuIntegration implements ModMenuApi {
             String installedVersion = FabricLoader.getInstance().getModContainer("cloth-config")
                     .map(container -> container.getMetadata().getVersion().getFriendlyString()).orElse(null);
             return XXLConfigScreenFactory.create(parent, installedVersion,
-                    isSupportedVersion(installedVersion), "26.4");
+                    isSupportedVersion(installedVersion), MINIMUM_CLOTH_VERSION);
         };
     }
 
@@ -30,7 +31,7 @@ public class XXLEnderChestModMenuIntegration implements ModMenuApi {
             return false;
         }
         try {
-            return VersionPredicate.parse(">=26.4-").test(Version.parse(version));
+            return VersionPredicate.parse(">=" + MINIMUM_CLOTH_VERSION).test(Version.parse(version));
         } catch (VersionParsingException e) {
             return false;
         }
