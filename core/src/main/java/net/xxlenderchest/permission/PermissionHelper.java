@@ -49,6 +49,10 @@ public final class PermissionHelper {
         return VANILLA_ROWS;
     }
 
+    public static boolean canKeepOpen(ServerPlayer player, XXLConfig config, int rows, boolean command) {
+        return (!command || canUseEnderChestCommand(player, config)) && resolveRows(player, config) >= rows;
+    }
+
     public static boolean canUseEnderChestCommand(ServerPlayer player, XXLConfig config) {
         if (!config.isCommandEnabled()) {
             return false;

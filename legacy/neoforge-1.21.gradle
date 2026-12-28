@@ -1,0 +1,71 @@
+def mc = project.name.substring('neoforge-'.length())
+def targets = new Properties()
+rootProject.file('legacy/neoforge-1.21-targets.properties').withInputStream { targets.load(it) }
+def (neo, cloth) = targets.getProperty(mc).split(',')
+def group = rootProject.neo121Groups.find { it.contains(mc) }
+def accepted = group.first() == mc ? group : [mc]
+def mcRange = accepted.collect { "[${it}]" }.join(',')
+def clothMinimums = group.collect { target -> "${target}=${targets.getProperty(target).split(',')[1]}" }.join('\n')
+def unobfuscated = mc.startsWith('26.')
+def valueIO = unobfuscated || mc ==~ /1\.21\.(?:[6-9]|1[01])/
+def equipment = valueIO || mc == '1.21.5'
+def legacyNeoSources = rootProject.file('neoforge-1.20.2/src')
+def storageTest = providers.gradleProperty('legacyStorageTest').isPresent()
+
+sourceSets.main {
+    java.srcDirs new File(legacyNeoSources, 'platform/java'), new File(legacyNeoSources, 'components/java'),
+            rootProject.file('core/src/cloth/java'), rootProject.file('legacy/src/neoforge121/java')
+    resources.srcDir new File(legacyNeoSources, 'main/resources')
+}
+dependencies {
+    compileOnly 'net.luckperms:api:5.4'
+    compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth}"
+}
+processResources {
+    inputs.properties version: project.version, neo: neo, mcRange: mcRange, cloth: clothMinimums, unobfuscated: unobfuscated
+    filesMatching('META-INF/mods.toml') {
+        name = 'neoforge.mods.toml'
+        expand version: project.version, neo: neo, target: mc,
+                minecraftRange: mcRange,
+                dependencyType: 'type="required"', loaderMinimum: '4'
+    }
+    filesMatching('xxlenderchest-cloth.properties') { filter { clothMinimums } }
+    if (!unobfuscated) {
+        filesMatching('xxlenderchest.mixins.json') { filter { it.replace('JAVA_25', 'JAVA_21') } }
+    }
+}
+if (storageTest) {
+    if (mc == '26.3' && project.hasProperty('playerMigration')) {
+        sourceSets.main.java.srcDir rootProject.file('legacy/src/playerMigration/java')
+    }
+    sourceSets.main.java.srcDirs new File(legacyNeoSources, 'storageTestComponents/java'),
+            rootProject.file('legacy/src/storageTestCommon/java'),
+            rootProject.file(equipment ? 'legacy/src/storageTestEquipment/java' : 'legacy/src/storageTestOldInventory/java'),
+            rootProject.file(valueIO ? 'legacy/src/storageTestValueIO/java'
+                    : (equipment ? 'legacy/src/storageTestOptionalNbt/java' : 'legacy/src/storageTestComponents/java'))
+    tasks.named('jar') {
+        doFirst { throw new GradleException('Build release jars without -PlegacyStorageTest') }
+    }
+}
+sourceSets.test {
+    compileClasspath += sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.runtimeClasspath
+}
+neoForge {
+    version = neo
+    mods { xxlenderchest { sourceSet sourceSets.main } }
+    runs {
+        server {
+            server()
+            programArgument '--nogui'
+            if (storageTest) {
+                if (mc == '26.3' && project.hasProperty('playerMigration')) {
+                    systemProperty 'xxlenderchest.readPlayer', rootProject.layout.buildDirectory.file('migration/player.dat').get().asFile.absolutePath
+                }
+                programArguments.addAll '--port', '0'
+                gameDirectory = layout.buildDirectory.dir('storage-test')
+                systemProperty 'xxlenderchest.expectedMinecraftVersion', mc
+            }
+        }
+    }
+}

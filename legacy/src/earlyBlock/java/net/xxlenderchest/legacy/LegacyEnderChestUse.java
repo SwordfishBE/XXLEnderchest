@@ -1,4 +1,4 @@
-package net.xxlenderchest.mixin;
+package net.xxlenderchest.legacy;
 
 import net.xxlenderchest.XXLEnderChest;
 import net.xxlenderchest.config.XXLConfig;
@@ -11,80 +11,57 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.monster.piglin.PiglinAi;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ChestMenu;
+import net.xxlenderchest.GuardedChestMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.PlayerEnderChestContainer;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.EnderChestBlock;
 import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.BlockHitResult;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
-/**
- * Intercepts the ender chest block's useWithoutItem method to open a ChestMenu
- * with 4, 5, or 6 rows instead of the vanilla 3-row menu.
- *
- * Uses setActiveChest() exactly like vanilla to correctly drive the lid animation.
- */
-@Mixin(EnderChestBlock.class)
-public class EnderChestBlockMixin {
-
+/** Shared opener for the pre-1.21 ender chest block hooks. */
+public final class LegacyEnderChestUse {
     private static final Component CONTAINER_TITLE = Component.translatable("container.enderchest");
 
-    @Inject(
-            method = "useWithoutItem",
-            at = @At("HEAD"),
-            cancellable = true
-    )
-    private void xxlenderchest$onUseWithoutItem(
-            BlockState state,
-            Level level,
-            BlockPos pos,
-            Player player,
-            BlockHitResult hit,
-            CallbackInfoReturnable<InteractionResult> cir
-    ) {
+    private LegacyEnderChestUse() {
+    }
+
+    /** Returns null if vanilla should handle the interaction. */
+    public static InteractionResult open(Level level, BlockPos pos, Player player) {
         XXLConfig config = XXLEnderChest.getConfig();
 
         if (!config.isEnabled() || !(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)) {
-            return;
+            return null;
         }
 
         int rows = PermissionHelper.resolveRows(serverPlayer, config);
         if (rows <= 3) {
-            return;
+            return null;
         }
 
         PlayerEnderChestContainer enderChest = player.getEnderChestInventory();
         if (enderChest == null || !(level.getBlockEntity(pos) instanceof EnderChestBlockEntity enderChestBE)) {
-            return;
+            return null;
         }
 
         // Check whether a solid block above prevents opening (vanilla parity)
         BlockPos abovePos = pos.above();
         if (level.getBlockState(abovePos).isRedstoneConductor(level, abovePos)) {
-            cir.setReturnValue(InteractionResult.SUCCESS);
-            return;
+            return InteractionResult.SUCCESS;
         }
 
-        if (level instanceof ServerLevel serverLevel) {
+        if (level instanceof ServerLevel) {
             MenuType<?> menuType = rowsToMenuType(rows);
 
             // setActiveChest drives the lid animation, same as vanilla
             enderChest.setActiveChest(enderChestBE);
             player.openMenu(new SimpleMenuProvider(
-                    (syncId, playerInv, p) -> new ChestMenu(menuType, syncId, playerInv, enderChest, rows),
+                    (syncId, playerInv, p) -> new GuardedChestMenu(menuType, syncId, playerInv, enderChest, rows, false),
                     CONTAINER_TITLE
             ));
             player.awardStat(Stats.OPEN_ENDERCHEST);
-            PiglinAi.angerNearbyPiglins(serverLevel, player, true);
+            PiglinAi.angerNearbyPiglins(player, true);
         }
 
-        cir.setReturnValue(InteractionResult.SUCCESS);
+        return InteractionResult.SUCCESS;
     }
 
     private static MenuType<?> rowsToMenuType(int rows) {

@@ -19,6 +19,7 @@ neoForge {
 }
 
 sourceSets.main.java.srcDir rootProject.file('core/src/client/java')
+sourceSets.main.java.srcDir rootProject.file('core/src/cloth/java')
 sourceSets.test {
     compileClasspath += sourceSets.main.compileClasspath
     runtimeClasspath += sourceSets.main.runtimeClasspath
@@ -31,8 +32,8 @@ configurations {
 
 dependencies {
     compileOnly 'net.luckperms:api:5.4'
-    compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
-    localRuntime "me.shedaniel.cloth:cloth-config-neoforge:${cloth_config_version}"
+    compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${neo_cloth_config_version}"
+    localRuntime "me.shedaniel.cloth:cloth-config-neoforge:${neo_cloth_config_version}"
 }
 
 processResources {

@@ -50,12 +50,33 @@ class XXLConfigManagerTest {
     }
 
     @Test
-    void malformedConfigFallsBackToReadableDefaults() throws Exception {
+    void malformedConfigPreservesFileAndLastGoodPermissions() throws Exception {
         Path path = directory.resolve("xxlenderchest.json");
         Files.writeString(path, "{\"rows\":");
         XXLConfigManager manager = new XXLConfigManager(path);
-        assertEquals(6, manager.load().getRows());
-        assertEquals(6, manager.load().getRows());
+        assertEquals(3, manager.load().getRows());
+        assertEquals("{\"rows\":", Files.readString(path));
+        withRuntimeConfig(manager, () -> {
+            XXLConfig active = XXLEnderChest.getConfig();
+            active.setUseLuckPerms(true);
+            assertFalse(XXLEnderChest.reloadConfig());
+            assertSame(active, XXLEnderChest.getConfig());
+            assertTrue(active.isUseLuckPerms());
+        });
+        assertEquals("{\"rows\":", Files.readString(path));
+    }
+
+    @Test
+    void invalidOrMissingReloadDoesNotCreateOrRewriteFiles() throws Exception {
+        Path path = directory.resolve("settings.json");
+        var manager = new XXLConfigManager(path);
+        assertTrue(manager.readExisting().isEmpty());
+        assertFalse(Files.exists(path));
+        for (String invalid : new String[]{"", "null", "{}", "{rows:4} {}", "{useLuckPerms:typo}"}) {
+            Files.writeString(path, invalid);
+            assertTrue(manager.readExisting().isEmpty());
+            assertEquals(invalid, Files.readString(path));
+        }
     }
 
     @Test

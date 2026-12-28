@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "xxlenderchest-test",
+  "version": "1.0.0",
+  "entrypoints": { "main": ["net.xxlenderchest.test.FabricStorageTest"] },
+  "depends": { "xxlenderchest": "*" }
+}

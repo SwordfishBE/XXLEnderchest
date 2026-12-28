@@ -1,0 +1,4 @@
+plugins {
+    id 'net.neoforged.moddev'
+}
+apply from: rootProject.file('legacy/neoforge-1.21.gradle')

@@ -43,9 +43,14 @@ public final class XXLEnderChest {
         return config.copy();
     }
 
-    public static synchronized void reloadConfig() {
-        config = configManager.load();
+    public static synchronized boolean reloadConfig() {
+        var loaded = configManager.readExisting();
+        if (loaded.isEmpty()) {
+            return false;
+        }
+        config = loaded.get();
         logPermissionMode();
+        return true;
     }
 
     public static synchronized void applyEditedConfig(XXLConfig editedConfig) {

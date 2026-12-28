@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[${loaderMinimum},)"
+license="AGPL-3.0"
+
+[[mods]]
+modId="xxlenderchest"
+version="${version}"
+displayName="XXL Enderchest"
+description="Expands the ender chest from 27 to up to 54 slots."
+
+[[mixins]]
+config="xxlenderchest.mixins.json"
+
+[[dependencies.xxlenderchest]]
+modId="neoforge"
+${dependencyType}
+versionRange="[${neo},)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.xxlenderchest]]
+modId="minecraft"
+${dependencyType}
+versionRange="${minecraftRange}"
+ordering="NONE"
+side="BOTH"

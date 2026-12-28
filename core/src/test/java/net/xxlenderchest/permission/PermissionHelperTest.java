@@ -49,6 +49,22 @@ class PermissionHelperTest {
     }
 
     @Test
+    void revokedAccessClosesOnlyAffectedMenus() throws Exception {
+        var config = new XXLConfig();
+        config.setUseLuckPerms(true);
+        config.setCommandEnabled(true);
+        usePlatform(Set.of("luckperms"), Set.of(PermissionHelper.PERMISSION_ROW_6,
+                PermissionHelper.PERMISSION_COMMAND_ENDERCHEST));
+        assertTrue(PermissionHelper.canKeepOpen(null, config, 6, true));
+        usePlatform(Set.of("luckperms"), Set.of(PermissionHelper.PERMISSION_ROW_6));
+        assertFalse(PermissionHelper.canKeepOpen(null, config, 6, true));
+        assertTrue(PermissionHelper.canKeepOpen(null, config, 6, false));
+        usePlatform(Set.of("luckperms"), Set.of(PermissionHelper.PERMISSION_ROW_4));
+        assertFalse(PermissionHelper.canKeepOpen(null, config, 6, false));
+        assertTrue(PermissionHelper.canKeepOpen(null, config, 4, false));
+    }
+
+    @Test
     void missingLuckPermsFallsBackToConfig() throws Exception {
         usePlatform(Set.of(), Set.of());
         XXLConfig config = new XXLConfig();

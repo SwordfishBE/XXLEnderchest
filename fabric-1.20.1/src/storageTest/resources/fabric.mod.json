@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "xxlenderchest-test",
+  "version": "1.0.0",
+  "entrypoints": {
+    "fabric-gametest": ["net.xxlenderchest.test.LegacyStorageTest"]
+  },
+  "depends": { "xxlenderchest": "*" }
+}

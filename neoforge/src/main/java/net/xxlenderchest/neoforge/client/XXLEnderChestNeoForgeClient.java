@@ -11,18 +11,19 @@ import org.apache.maven.artifact.versioning.ComparableVersion;
 
 @Mod(value = XXLEnderChest.MOD_ID, dist = Dist.CLIENT)
 public final class XXLEnderChestNeoForgeClient {
+    private static final String MINIMUM = "26.4.173";
     public XXLEnderChestNeoForgeClient(ModContainer container) {
         IConfigScreenFactory factory = (mod, parent) -> {
             String installedVersion = ModList.get().getModContainerById("cloth_config")
                     .map(cloth -> cloth.getModInfo().getVersion().toString()).orElse(null);
             return XXLConfigScreenFactory.create(parent, installedVersion,
-                    isSupportedVersion(installedVersion), "26.1.154");
+                    isSupportedVersion(installedVersion), MINIMUM);
         };
         container.registerExtensionPoint(IConfigScreenFactory.class, factory);
     }
 
     public static boolean isSupportedVersion(String version) {
-        return version != null
-                && new ComparableVersion(version).compareTo(new ComparableVersion("26.1.154")) >= 0;
+        return version != null && version.matches("[0-9]+(\\.[0-9]+)+")
+                && new ComparableVersion(version).compareTo(new ComparableVersion(MINIMUM)) >= 0;
     }
 }

@@ -1,0 +1,80 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.gradle.userdev' version '7.0.116'
+}
+
+def repo = file('..')
+def shared = new Properties()
+file('../gradle.properties').withInputStream { shared.load(it) }
+version = shared.getProperty('mod_version')
+group = shared.getProperty('maven_group')
+def target = providers.gradleProperty('legacyMinecraft').getOrElse('1.20.2')
+def components = target in ['1.20.5', '1.20.6']
+def javaTarget = components ? 21 : 17
+java.toolchain.languageVersion = JavaLanguageVersion.of(javaTarget)
+def targets = new Properties()
+file('../legacy/neoforge-targets.properties').withInputStream { targets.load(it) }
+def (neo, cloth) = targets.getProperty(target).split(',')
+if (target != '1.20.2') {
+    layout.buildDirectory = file("build/${target}")
+}
+base.archivesName = "xxlenderchest-neoforge-${target}"
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.shedaniel.me/' }
+}
+dependencies {
+    implementation "net.neoforged:neoforge:${neo}"
+    compileOnly 'net.luckperms:api:5.4'
+    compileOnly "me.shedaniel.cloth:cloth-config-neoforge:${cloth}"
+}
+sourceSets.main {
+    java.srcDirs '../core/src/main/java', '../legacy/src/main/java', '../core/src/cloth/java',
+            '../legacy/src/earlyBlock/java', '../legacy/src/numericPermissions/java', 'src/platform/java'
+    java.srcDirs components ? '../legacy/src/components/java' : '../legacy/src/pre-components/java',
+            components ? 'src/components/java' : 'src/preComponents/java'
+    resources.srcDir '../core/src/main/resources'
+}
+tasks.withType(JavaCompile).configureEach {
+    options.release = javaTarget
+    options.encoding = 'UTF-8'
+}
+def dependencyType = (components || target == '1.20.4') ? 'type="required"' : 'mandatory=true'
+def loaderMinimum = components ? '3' : (target == '1.20.4' ? '2' : '1')
+processResources {
+    inputs.properties version: project.version, neo: neo, target: target, cloth: cloth,
+            javaTarget: javaTarget, dependencyType: dependencyType, loaderMinimum: loaderMinimum
+    filesMatching('META-INF/mods.toml') {
+        if (components) {
+            name = 'neoforge.mods.toml'
+        }
+        expand version: project.version, neo: neo, target: target,
+                minecraftRange: "[${target}]", dependencyType: dependencyType, loaderMinimum: loaderMinimum
+    }
+    filesMatching('xxlenderchest-cloth.properties') { expand cloth: cloth }
+    filesMatching('xxlenderchest.mixins.json') { filter { it.replace('JAVA_25', "JAVA_${javaTarget}") } }
+}
+jar {
+    from new File(repo, 'LICENSE')
+}
+if (providers.gradleProperty('legacyStorageTest').isPresent()) {
+    sourceSets.main.java.srcDirs components ? 'src/storageTestComponents/java' : 'src/storageTest/java',
+            '../legacy/src/storageTestCommon/java',
+            '../legacy/src/storageTestOldInventory/java',
+            components ? '../legacy/src/storageTestComponents/java' : '../legacy/src/storageTestPreComponents/java'
+    tasks.named('jar') {
+        doFirst { throw new GradleException('Build release jars without -PlegacyStorageTest') }
+    }
+}
+runs {
+    server {
+        modSource sourceSets.main
+        programArgument '--nogui'
+        if (providers.gradleProperty('legacyStorageTest').isPresent()) {
+            programArguments.addAll '--port', '0'
+            workingDirectory layout.buildDirectory.dir('storage-test').get().asFile
+            systemProperty 'xxlenderchest.storageTest', 'true'
+        }
+    }
+}

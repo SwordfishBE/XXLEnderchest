@@ -1,0 +1,89 @@
+def minecraftTarget = project.name.substring('fabric-'.length())
+def unobfuscated = minecraftTarget.startsWith('26.')
+def components = !(minecraftTarget ==~ /1\.20\.[1-4]/)
+def lifecycleTest = unobfuscated || minecraftTarget ==~ /1\.21\.(?:[5-9]|1[01])/
+def valueIO = unobfuscated || minecraftTarget ==~ /1\.21\.(?:[6-9]|1[01])/
+def javaTarget = unobfuscated ? 25 : (components ? 21 : 17)
+def targets = new Properties()
+rootProject.file('legacy/fabric-targets.properties').withInputStream { targets.load(it) }
+def (apiVersion, menuVersion, clothVersion) = targets.getProperty(minecraftTarget).split(',')
+def group = rootProject.legacyFabricGroups.find { it.first() == minecraftTarget } ?: [minecraftTarget]
+def supportedMinecraft = groovy.json.JsonOutput.toJson(group)
+def clothMinimums = groovy.json.JsonOutput.toJson(group.collectEntries { mc ->
+    [(mc): targets.getProperty(mc).split(',')[2]]
+})
+def reference = rootProject.file('fabric-1.20.1/src')
+if (minecraftTarget != '1.20.1') {
+    sourceSets.main.java.srcDir new File(reference, 'main/java')
+    sourceSets.main.resources.srcDir new File(reference, 'main/resources')
+}
+sourceSets.main.java.srcDir rootProject.file('core/src/cloth/java')
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraftTarget}"
+    if (!unobfuscated) {
+        mappings loom.officialMojangMappings()
+    }
+    def modDependency = unobfuscated ? 'implementation' : 'modImplementation'
+    def optionalDependency = unobfuscated ? 'compileOnly' : 'modCompileOnly'
+    add(modDependency, "net.fabricmc:fabric-loader:${loader_version}")
+    add(modDependency, "net.fabricmc.fabric-api:fabric-api:${apiVersion}")
+    compileOnly 'net.luckperms:api:5.4'
+    add(optionalDependency, "com.terraformersmc:modmenu:${menuVersion}") {
+        transitive = false
+    }
+    add(optionalDependency, "me.shedaniel.cloth:cloth-config-fabric:${clothVersion}") {
+        exclude group: 'net.fabricmc.fabric-api'
+    }
+}
+
+processResources {
+    inputs.properties version: project.version, supportedMinecraft: supportedMinecraft,
+            clothMinimums: clothMinimums, javaTarget: javaTarget
+    filesMatching('fabric.mod.json') {
+        filter { line ->
+            line.replace('["${minecraftTarget}"]', supportedMinecraft)
+                    .replace('{ "${minecraftTarget}": "${clothVersion}" }', clothMinimums)
+        }
+        expand version: project.version, javaTarget: javaTarget
+    }
+    filesMatching('xxlenderchest.mixins.json') {
+        filter { it.replace('JAVA_25', "JAVA_${javaTarget}") }
+    }
+}
+
+if (providers.gradleProperty('legacyStorageTest').isPresent()) {
+    sourceSets {
+        storageTest {
+            if (minecraftTarget == '26.1' && project.hasProperty('playerMigration')) {
+                java.srcDir rootProject.file('legacy/src/playerMigration/java')
+            }
+            resources.setSrcDirs([lifecycleTest ? rootProject.file('legacy/src/storageTestLifecycle/resources')
+                    : new File(reference, 'storageTest/resources')])
+            java.srcDir rootProject.file(lifecycleTest ? 'legacy/src/storageTestLifecycle/java' : 'legacy/src/storageTest/java')
+            java.srcDir rootProject.file('legacy/src/storageTestCommon/java')
+            java.srcDir rootProject.file(lifecycleTest ? 'legacy/src/storageTestEquipment/java' : 'legacy/src/storageTestOldInventory/java')
+            java.srcDir rootProject.file(valueIO ? 'legacy/src/storageTestValueIO/java'
+                    : (lifecycleTest ? 'legacy/src/storageTestOptionalNbt/java'
+                    : (components ? 'legacy/src/storageTestComponents/java' : 'legacy/src/storageTestPreComponents/java')))
+            compileClasspath += main.output + main.compileClasspath
+            runtimeClasspath += main.output + main.runtimeClasspath
+        }
+    }
+    loom.mods {
+        xxlenderchest { sourceSet sourceSets.main }
+        'xxlenderchest-test' { sourceSet sourceSets.storageTest }
+    }
+    loom.runs.server {
+        if (minecraftTarget == '26.1' && project.hasProperty('playerMigration')) {
+            vmArg "-Dxxlenderchest.writePlayer=${rootProject.layout.buildDirectory.file('migration/player.dat').get().asFile}"
+        }
+        source sourceSets.storageTest
+        runDir 'build/storage-test'
+        if (lifecycleTest) {
+            programArgs '--nogui', '--port', '0'
+        } else {
+            vmArg '-Dfabric-api.gametest'
+        }
+    }
+}

@@ -16,3 +16,17 @@ plugins {
 
 rootProject.name = "xxlenderchest"
 include 'fabric', 'neoforge'
+def neo121 = new Properties()
+file('legacy/neoforge-1.21-targets.properties').withInputStream { neo121.load(it) }
+neo121.stringPropertyNames().sort().each { mc ->
+    include "neoforge-${mc}"
+    project(":neoforge-${mc}").projectDir = file("legacy/targets/neoforge-${mc}")
+}
+def legacyFabric = new Properties()
+file('legacy/fabric-targets.properties').withInputStream { legacyFabric.load(it) }
+legacyFabric.stringPropertyNames().sort().each { mc ->
+    include "fabric-${mc}"
+    if (mc != '1.20.1') {
+        project(":fabric-${mc}").projectDir = file("legacy/targets/fabric-${mc}")
+    }
+}

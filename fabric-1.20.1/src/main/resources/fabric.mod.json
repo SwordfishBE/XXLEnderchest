@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "xxlenderchest",
+  "version": "${version}",
+  "name": "XXL Enderchest",
+  "license": "AGPL-3.0",
+  "icon": "assets/xxlenderchest/icon.png",
+  "entrypoints": {
+    "main": ["net.xxlenderchest.fabric.XXLEnderChestFabric"],
+    "modmenu": ["net.xxlenderchest.client.XXLEnderChestModMenuIntegration"]
+  },
+  "mixins": ["xxlenderchest.mixins.json"],
+  "depends": {
+    "minecraft": ["${minecraftTarget}"],
+    "fabricloader": ">=0.20.1",
+    "fabric-api": "*",
+    "java": ">=${javaTarget}"
+  },
+  "suggests": { "modmenu": "*", "cloth-config": "*" },
+  "custom": { "xxlenderchest:minimum_cloth": { "${minecraftTarget}": "${clothVersion}" } }
+}

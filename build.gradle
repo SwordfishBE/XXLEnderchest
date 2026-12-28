@@ -1,8 +1,23 @@
 plugins {
     id 'base'
     id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
     id 'net.neoforged.moddev' version "${moddev_version}" apply false
 }
+ext.legacyFabricGroups = [
+        ['1.20.1', '1.20.2', '1.20.3', '1.20.4'],
+        ['1.20.5', '1.20.6'],
+        ['1.21', '1.21.1'],
+        (2..10).collect { "1.21.${it}".toString() },
+        ['1.21.11'],
+        ['26.1', '26.1.1', '26.1.2', '26.2', '26.3']
+]
+ext.neo121Groups = [
+        ['1.21', '1.21.1'],
+        (2..10).collect { "1.21.${it}".toString() },
+        ['1.21.11'],
+        ['26.1', '26.1.1'], ['26.1.2', '26.2', '26.3']
+]
 
 tasks.register('sourceZip', Zip) {
     group = 'distribution'
@@ -17,6 +32,11 @@ tasks.register('sourceZip', Zip) {
 }
 
 subprojects {
+    def legacy = project.name.startsWith('fabric-1.') || project.name.startsWith('neoforge-1.')
+    def unobfuscatedBackport = project.name ==~ /(?:fabric|neoforge)-26\..*/
+    def components = legacy && !(project.name ==~ /.*-1\.20\.[1-4]/)
+    def modernBlockHook = project.name ==~ /.*-1\.21\.(?:[2-9]|1[01])/
+    def javaVersion = legacy ? (components ? 21 : 17) : 25
     apply plugin: 'java-library'
     group = rootProject.maven_group
     version = rootProject.findProperty("${project.name}_mod_version") ?: rootProject.mod_version
@@ -32,6 +52,22 @@ subprojects {
     sourceSets {
         main {
             java.srcDir rootProject.file('core/src/main/java')
+            if (!legacy || modernBlockHook) {
+                java.srcDir rootProject.file('core/src/modern/java')
+            }
+            if (legacy) {
+                java.srcDir rootProject.file('legacy/src/main/java')
+                if (!modernBlockHook) {
+                    java.srcDirs rootProject.file('legacy/src/earlyBlock/java'),
+                            rootProject.file(components ? 'legacy/src/components/java' : 'legacy/src/pre-components/java')
+                }
+                java.srcDir rootProject.file(project.name.endsWith('-1.21.11')
+                        ? 'legacy/src/typedPermissions/java' : 'legacy/src/numericPermissions/java')
+            }
+            if (unobfuscatedBackport) {
+                java.srcDirs rootProject.file('legacy/src/typedPermissions/java'),
+                        rootProject.file('core/src/client/java')
+            }
             resources.srcDir rootProject.file('core/src/main/resources')
         }
         test {
@@ -39,11 +75,11 @@ subprojects {
         }
     }
     java {
-        toolchain.languageVersion = JavaLanguageVersion.of(25)
+        toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
         withSourcesJar()
     }
     tasks.withType(JavaCompile).configureEach {
-        options.release = 25
+        options.release = javaVersion
         options.encoding = 'UTF-8'
     }
     dependencies {
@@ -58,23 +94,139 @@ subprojects {
         from(rootProject.file('LICENSE'))
     }
 }
+def legacyNeoWrapper = tasks.register('prepareLegacyNeoForgeWrapper', Sync) {
+    from 'gradle/wrapper/gradle-wrapper.jar'
+    from 'neoforge-1.20.2/gradle/gradle-wrapper.properties'
+    into layout.buildDirectory.dir('legacy-neo-wrapper')
+}
+
+def fabricTargetJarTask = { mc -> mc.startsWith('1.') ? 'remapJar' : 'jar' }
+def fabricJar = { mc ->
+    project(":fabric-${mc}").tasks.named(fabricTargetJarTask(mc)).get().archiveFile.get().asFile
+}
+def neo121Jar = { mc ->
+    project(":neoforge-${mc}").tasks.named('jar').get().archiveFile.get().asFile
+}
+def jarPayload = { File jar, Set ignored ->
+    new java.util.zip.ZipFile(jar).withCloseable { zip ->
+        zip.entries().findAll { !it.directory && !(it.name in ignored) }.collectEntries { entry ->
+            def hash = zip.getInputStream(entry).withCloseable {
+                java.security.MessageDigest.getInstance('SHA-256').digest(it.bytes).encodeHex().toString()
+            }
+            [(entry.name): hash]
+        }
+    }
+}
+def verifyPayloadGroups = { String loader, List groups, Closure jarFor, Set ignored ->
+    groups.findAll { it.size() > 1 }.each { versions ->
+        def reference = jarPayload(jarFor(versions.first()), ignored)
+        versions.drop(1).each { mc ->
+            if (jarPayload(jarFor(mc), ignored) != reference) {
+                throw new GradleException("${loader} ${mc} differs from ${versions.first()}; split the release group.")
+            }
+        }
+    }
+}
+def verifyLegacyFabricGroups = tasks.register('verifyLegacyFabricGroups') {
+    dependsOn legacyFabricGroups.flatten().collect { ":fabric-${it}:${fabricTargetJarTask(it)}" }
+    inputs.files { legacyFabricGroups.flatten().collect(fabricJar) }
+    doLast {
+        verifyPayloadGroups('Fabric', legacyFabricGroups, fabricJar, ['fabric.mod.json', 'META-INF/MANIFEST.MF'] as Set)
+    }
+}
+def verifyNeo121Groups = tasks.register('verifyNeo121Groups') {
+    dependsOn neo121Groups.flatten().collect { ":neoforge-${it}:jar" }
+    inputs.files { neo121Groups.flatten().collect(neo121Jar) }
+    doLast {
+        verifyPayloadGroups('NeoForge', neo121Groups, neo121Jar,
+                ['META-INF/neoforge.mods.toml', 'META-INF/MANIFEST.MF'] as Set)
+    }
+}
+def legacyNeoTask = { String name, List<String> arguments -> tasks.register(name, JavaExec) {
+    dependsOn legacyNeoWrapper
+    javaLauncher = project(':neoforge').extensions.getByType(JavaToolchainService).launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+    classpath = files(layout.buildDirectory.file('legacy-neo-wrapper/gradle-wrapper.jar'))
+    mainClass = 'org.gradle.wrapper.GradleWrapperMain'
+    workingDir = file('neoforge-1.20.2')
+    args arguments + ['--console=plain']
+} }
+def legacyNeoTargets = new Properties()
+file('legacy/neoforge-targets.properties').withInputStream { legacyNeoTargets.load(it) }
+def neoBuilds = [:]
+def neoCleans = [:]
+legacyNeoTargets.stringPropertyNames().sort().each { mc ->
+    def previous = neoBuilds.values().toList()
+    def targetArgs = ["-PlegacyMinecraft=${mc}", '--project-cache-dir', ".gradle/targets/${mc}"]
+    neoBuilds[mc] = legacyNeoTask("buildLegacyNeoForge${mc.replace('.', '_')}", ['build'] + targetArgs)
+    neoBuilds[mc].configure { mustRunAfter previous }
+    def testName = mc == '1.20.2' ? 'testLegacyNeoForgeStorage' : "testLegacyNeoForgeStorage${mc.replace('.', '_')}"
+    legacyNeoTask(testName, ['runServer', '-PlegacyStorageTest'] + targetArgs)
+    def previousCleans = neoCleans.values().toList()
+    neoCleans[mc] = legacyNeoTask("cleanLegacyNeoForge${mc.replace('.', '_')}", ['clean'] + targetArgs)
+    neoCleans[mc].configure { mustRunAfter previousCleans }
+}
+tasks.register('buildLegacyNeoForge') { dependsOn neoBuilds.values() }
+
 def collectReleaseJars = tasks.register('collectReleaseJars', Sync) {
     group = 'build'
     description = 'Collects the current Fabric and NeoForge mod jars for release uploads.'
     from(project(':fabric').tasks.named('jar').flatMap { it.archiveFile })
     from(project(':neoforge').tasks.named('jar').flatMap { it.archiveFile })
+    dependsOn verifyNeo121Groups
+    neo121Groups.each { versions ->
+        from({ neo121Jar(versions.first()) }) {
+            def label = versions.size() == 1 ? versions.first() : "${versions.first()}-${versions.last()}"
+            rename { "xxlenderchest-neoforge-${label}-${mod_version}.jar" }
+        }
+    }
+    dependsOn verifyLegacyFabricGroups
+    legacyFabricGroups.each { versions ->
+        from({ fabricJar(versions.first()) }) {
+            def label = versions.size() == 1 ? versions.first() : "${versions.first()}-${versions.last()}"
+            rename { "xxlenderchest-fabric-${label}-${mod_version}.jar" }
+        }
+    }
+    neoBuilds.each { mc, task ->
+        dependsOn task
+        def targetBuild = mc == '1.20.2' ? 'build' : "build/${mc}"
+        from "neoforge-1.20.2/${targetBuild}/libs/xxlenderchest-neoforge-${mc}-${mod_version}.jar"
+    }
     into layout.buildDirectory.dir('libs')
 }
 
+if (hasProperty('playerMigration') && hasProperty('legacyStorageTest')) {
+    project(':neoforge-26.3').tasks.configureEach {
+        if (name == 'runServer') dependsOn ':fabric-26.1:runServer'
+    }
+}
+
+def releaseTests = tasks.register('verifyReleaseJars', JavaExec) {
+    group = 'verification'
+    dependsOn collectReleaseJars
+    javaLauncher = project(':fabric').extensions.getByType(JavaToolchainService).launcherFor {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+    classpath = project(':fabric').configurations.compileClasspath.filter { it.name.startsWith('gson-') }
+    mainClass = file('gradle/ReleaseSmoke.java').absolutePath
+    args layout.buildDirectory.dir('libs').get().asFile, mod_version
+    args 'fabric:current', 'neoforge:current'
+    legacyFabricGroups.each { args "fabric:${it.join(',')}" }
+    neo121Groups.each { args "neoforge:${it.join(',')}" }
+    neoBuilds.keySet().each { args "neoforge:${it}" }
+}
+
 tasks.named('build') {
-    dependsOn ':fabric:build', ':neoforge:build'
+    dependsOn releaseTests
+    dependsOn subprojects.collect { "${it.path}:build" }
 }
 tasks.named('check') {
-    dependsOn ':fabric:check', ':neoforge:check'
+    dependsOn subprojects.collect { "${it.path}:check" }
 }
 tasks.named('assemble') {
-    dependsOn ':fabric:assemble', ':neoforge:assemble', collectReleaseJars
+    dependsOn subprojects.collect { "${it.path}:assemble" }, collectReleaseJars
 }
 tasks.named('clean') {
-    dependsOn ':fabric:clean', ':neoforge:clean'
+    dependsOn subprojects.collect { "${it.path}:clean" }, neoCleans.values()
 }

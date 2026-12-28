@@ -18,6 +18,7 @@ loom {
 }
 
 sourceSets.client.java.srcDir rootProject.file('core/src/client/java')
+sourceSets.client.java.srcDir rootProject.file('core/src/cloth/java')
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
@@ -69,5 +70,16 @@ if (project.hasProperty('clientTests') || project.hasProperty('serverTests')) {
     }
     if (!clientTests) {
         sourceSets.gametest.resources.setSrcDirs(['src/serverTest/resources'])
+        if (project.hasProperty('releaseGameTest')) {
+            tasks.named('runGameTest') {
+                dependsOn rootProject.tasks.named('verifyReleaseJars')
+                def release = rootProject.layout.buildDirectory.file("libs/xxlenderchest-fabric-${project.version}.jar").get().asFile
+                def development = sourceSets.main.output + sourceSets.client.output
+                dependsOn 'gametestClasses'
+                def runtimeFiles = classpath.files - development.files
+                setClasspath(project.files(runtimeFiles, release))
+                systemProperty 'xxlenderchest.expectedJar', release.absolutePath
+            }
+        }
     }
 }

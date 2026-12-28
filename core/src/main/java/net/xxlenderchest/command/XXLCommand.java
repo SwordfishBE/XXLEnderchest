@@ -12,7 +12,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
-import net.minecraft.world.inventory.ChestMenu;
+import net.xxlenderchest.GuardedChestMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.PlayerEnderChestContainer;
 
@@ -91,7 +91,11 @@ public class XXLCommand {
     }
 
     private static int executeReload(CommandContext<CommandSourceStack> ctx) {
-        XXLEnderChest.reloadConfig();
+        if (!XXLEnderChest.reloadConfig()) {
+            ctx.getSource().sendFailure(Component.literal(
+                    "[XXL Enderchest] Reload failed. Previous settings retained. Check the server log."));
+            return 0;
+        }
         XXLConfig config = XXLEnderChest.getConfig();
 
         String statusColor = config.isEnabled() ? "§a" : "§c";
@@ -129,12 +133,12 @@ public class XXLCommand {
         PlayerEnderChestContainer enderChest = player.getEnderChestInventory();
 
         player.openMenu(new SimpleMenuProvider(
-                (syncId, playerInventory, ignoredPlayer) -> new ChestMenu(
+                (syncId, playerInventory, ignoredPlayer) -> new GuardedChestMenu(
                         rowsToMenuType(rows),
                         syncId,
                         playerInventory,
                         enderChest,
-                        rows
+                        rows, true
                 ),
                 Component.translatable("container.enderchest")
         ));

@@ -4,12 +4,16 @@ import net.xxlenderchest.XXLEnderChest;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonObject;
+import com.google.gson.stream.JsonToken;
 import com.google.gson.stream.JsonReader;
 
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.util.Optional;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.AclFileAttributeView;
@@ -43,48 +47,45 @@ public class XXLConfigManager {
         this.configPath = configPath;
     }
 
-    /**
-     * Loads the config from disk, creating a default file if none exists.
-     *
-     * @return the loaded (and validated) {@link XXLConfig}
-     */
     public XXLConfig load() {
-        if (!Files.exists(configPath)) {
-            XXLEnderChest.LOGGER.debug("{} Config not found - creating default config at {}", XXLEnderChest.getLogPrefix(), configPath);
+        if (Files.notExists(configPath, LinkOption.NOFOLLOW_LINKS)) {
             XXLConfig defaults = new XXLConfig();
-            save(defaults);
-            return defaults;
-        }
-
-        XXLConfig config;
-        try (Reader reader = Files.newBufferedReader(configPath)) {
-            JsonReader jsonReader = new JsonReader(reader);
-            jsonReader.setLenient(true);
-
-            config = GSON.fromJson(jsonReader, XXLConfig.class);
-
-            if (config == null) {
-                XXLEnderChest.LOGGER.warn("{} Config file was empty or invalid - using defaults.", XXLEnderChest.getLogPrefix());
-                config = new XXLConfig();
+            if (save(defaults)) {
+                return defaults;
             }
-
-            config.validate();
-        } catch (IOException | JsonParseException e) {
-            XXLEnderChest.LOGGER.error("{} Failed to read config file - using defaults.", XXLEnderChest.getLogPrefix(), e);
-            XXLConfig defaults = new XXLConfig();
-            save(defaults);
-            return defaults;
-        } catch (RuntimeException e) {
-            XXLEnderChest.LOGGER.error("{} Unexpected config error - using defaults.", XXLEnderChest.getLogPrefix(), e);
-            XXLConfig defaults = new XXLConfig();
-            save(defaults);
-            return defaults;
         }
+        return readExisting().orElseGet(() -> {
+            XXLConfig safe = new XXLConfig();
+            safe.setRows(3);
+            return safe;
+        });
+    }
 
-        // Close the reader before replacing the file, including on Windows.
-        save(config);
-        XXLEnderChest.LOGGER.debug("{} Config loaded: {}", XXLEnderChest.getLogPrefix(), config);
-        return config;
+    public Optional<XXLConfig> readExisting() {
+        try (Reader reader = Files.newBufferedReader(configPath)) {
+            JsonReader json = new JsonReader(reader);
+            json.setLenient(true); // Generated files include inline comments.
+            JsonObject object = GSON.fromJson(json, JsonObject.class);
+            if (object == null || (!object.has("rows") && !object.has("useLuckPerms")
+                    && !object.has("enabled") && !object.has("commandEnabled"))
+                    || json.peek() != JsonToken.END_DOCUMENT) {
+                throw new JsonParseException("Expected one non-empty configuration object");
+            }
+            for (String key : new String[]{"enabled", "useLuckPerms", "commandEnabled"}) {
+                if (object.has(key) && !object.getAsJsonPrimitive(key).isBoolean()) {
+                    throw new JsonParseException("Expected boolean for " + key);
+                }
+            }
+            if (object.has("rows") && !object.getAsJsonPrimitive("rows").isNumber()) {
+                throw new JsonParseException("Expected numeric rows");
+            }
+            XXLConfig config = GSON.fromJson(object, XXLConfig.class);
+            config.validate();
+            return Optional.of(config);
+        } catch (IOException | RuntimeException e) {
+            XXLEnderChest.LOGGER.error("Could not read {}; leaving the file untouched.", configPath, e);
+            return Optional.empty();
+        }
     }
 
     /**

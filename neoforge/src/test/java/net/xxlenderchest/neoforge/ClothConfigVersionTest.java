@@ -12,9 +12,10 @@ class ClothConfigVersionTest {
             ", false",
             "26.1.153, false",
             "26.1.154-alpha.1, false",
-            "26.1.154, true",
-            "26.1.155, true",
-            "26.3.0, true",
+            "26.1.154, false",
+            "26.3.172, false",
+            "26.4.172, false",
+            "26.4.173, true",
             "unknown, false"
     })
     void supportsOnlyKnownMinimumOrNewer(String version, boolean compatible) {
